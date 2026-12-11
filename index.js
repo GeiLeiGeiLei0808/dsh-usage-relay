@@ -335,6 +335,7 @@ export function apply(ctx) {
       const entry = activities.get(id);
       entry.kind = 'tool';
       entry.tool = String(event?.data?.name ?? '');
+      trace(`tool/call session=${activitySlug(id)} name=${entry.tool}`);
     } else if (type === 'tool/result') {
       const entry = activities.get(id);
       if (entry === undefined) return;
@@ -380,6 +381,16 @@ export function apply(ctx) {
    * twice because `registry-change` and the request's own reason both fired.
    */
   let lastPendingSignature = '';
+
+  /**
+   * Identity of the request currently at the head of the queue.
+   *
+   * `pending/request` drives the phone notification, and it must only fire when
+   * the request ON DISPLAY changes. Firing on every queue-length change made a
+   * second agent's arrival re-notify the FIRST agent's message, so the user saw
+   * a notification that had nothing to do with what just asked.
+   */
+  let lastRequestKey = '';
 
   /**
    * Recent simulated interactions, newest last, surfaced in the settings page.
@@ -619,7 +630,19 @@ export function apply(ctx) {
     }
     lastPendingSignature = signature;
 
-    client.publish(`${TOPIC_ROOT}/pending/request`, JSON.stringify(snapshot));
+    // Notify only when the request ON DISPLAY changes.
+    //
+    // The signature above also covers `count`, so a second agent arriving used
+    // to republish this topic while it still carried the FIRST agent's text —
+    // the phone announced a message that had nothing to do with the new
+    // request. Keying the notification on the head's identity fixes that: the
+    // queue stays silent until the front request is answered and the next one
+    // takes its place.
+    const requestKey = head?.id ?? '';
+    if (force || requestKey !== lastRequestKey) {
+      lastRequestKey = requestKey;
+      client.publish(`${TOPIC_ROOT}/pending/request`, JSON.stringify(snapshot));
+    }
 
     // The pending sensor answers one question a dashboard asks: "is anything
     // waiting on me, and for what?" It therefore carries a stable Chinese
@@ -1161,6 +1184,7 @@ export function apply(ctx) {
   ctx.on(
     'user-questions/request',
     (request, next) => {
+      trace(`user-questions/request reached: enabled=${settings.enabled} report=${settings.reportQuestions} client=${client === undefined ? 'none' : client.connected} n=${request?.questions?.length ?? 0}`);
       if (!settings.enabled || !settings.reportQuestions) return next();
       return answerFromHomeAssistant(request, next);
     },
@@ -1408,8 +1432,10 @@ export function apply(ctx) {
             // every field a patch did not mention — that is how editing
             // `turnEndContent` silently erased `mqttHost` and killed the MQTT
             // connection.
+            trace(`settings patch: baseHost=${JSON.stringify(settings.mqttHost)} accepted=${JSON.stringify(patch)}`);
             saveSettings(ctx, patch ?? {}, settings).then(
               next => {
+                trace(`settings patch result: nextHost=${JSON.stringify(next.mqttHost)}`);
                 settings = next;
                 void restartMqtt();
                 void publishAll();

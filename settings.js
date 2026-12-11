@@ -211,12 +211,20 @@ export async function saveSettings(ctx, patch, base) {
   for (const [name, value] of Object.entries(patch)) {
     if (isEditableField(name)) accepted[name] = value;
   }
-  const next = await editor.edit(entry, current => ({
-    ...(current ?? {}),
-    ...(base ?? {}),
-    ...accepted,
-  }));
-  return normalizeSettings(next);
+  // The host's editor returns Promise<void>, so the merged config has to be
+  // captured from the callback. Using its return value silently produced
+  // `undefined`, which normalizeSettings turned into all-defaults — clearing
+  // mqttHost in memory and dropping the MQTT connection.
+  let merged;
+  await editor.edit(entry, current => {
+    merged = {
+      ...(current ?? {}),
+      ...(base ?? {}),
+      ...accepted,
+    };
+    return merged;
+  });
+  return normalizeSettings(merged);
 }
 
 /** Read the MQTT password from the credentials store. */
