@@ -31,9 +31,13 @@
     "dsh-plugin",
     "home-assistant",
     "homeassistant",
+    "home-automation",
+    "smart-home",
     "mqtt",
-    "monitoring",
-    "token-usage"
+    "notification",
+    "ai-agent",
+    "token-usage",
+    "monitoring"
   ],
   "license": "MIT",
   "dsh": {

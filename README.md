@@ -1,6 +1,12 @@
 # dsh-usage-relay
 
-把 [DeepSeek Harness](https://github.com/deepseek-ai) 的**对话状态、问题卡片、权限卡片**
+> **DeepSeek Harness（DSH）接入 Home Assistant**
+>
+> 关键词：DeepSeek Harness · DSH · DSH 插件 · 接入 Home Assistant · Home Assistant 集成 ·
+> MQTT 桥接 · 手机通知 · 授权请求 · 选项卡 · AI Agent 状态 · 用量监控 · 余额监控 ·
+> 智能家居自动化 · 智能音箱提醒
+
+把 DeepSeek Harness 的**对话状态、问题卡片、权限卡片**
 通过 MQTT 推送到 [Home Assistant](https://www.home-assistant.io/)，再配一条 YAML 自动化
 变成手机通知。
 
@@ -49,6 +55,8 @@ AI 需要你选一个方案时，选项会变成 Home Assistant 的下拉框：
 ![HA 选项卡](docs/images/ha-select.png)
 
 手机上也能直接点选。超过三个选项时，到 HA 里选完整列表（iOS 通知最多四个按钮）。
+
+**完整演示（6 秒）**：[▶ demo.mp4](docs/images/demo.mp4)
 
 ### 场景四：不掏手机也知道它在干什么
 
