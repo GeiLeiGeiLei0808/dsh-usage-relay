@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Home Assistant relay",
+    "description": "Pushes DeepSeek Harness usage, balance, approval requests, user questions and turn-end events to Home Assistant. Approvals can be allowed or denied from HA, and Settings toggles each report plus the MQTT connection.",
+    "detail": "docs/DETAIL.md"
+  }
+}

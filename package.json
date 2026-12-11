@@ -1,0 +1,48 @@
+{
+  "name": "dsh-usage-relay",
+  "version": "8.1.0",
+  "description": "Relay DeepSeek Harness usage, balance, approval requests and user questions to Home Assistant over MQTT, without touching the whale-girl plugin",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "mqtt.js",
+    "pending.js",
+    "settings.js",
+    "balance.js",
+    "ledger.js",
+    "pricing.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "keywords": [
+    "deepseek",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "home-assistant",
+    "homeassistant",
+    "mqtt",
+    "monitoring",
+    "token-usage"
+  ],
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}

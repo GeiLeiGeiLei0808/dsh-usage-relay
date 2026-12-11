@@ -1,0 +1,13 @@
+# Relays DeepSeek usage, balance and interactions to Home Assistant.
+# Declares no peer dependencies, so host upgrades never disable it.
+# Secrets (the MQTT password) live in the credentials store, never here.
+#
+# The broker address and credentials are deliberately NOT set here: every
+# installation must supply its own. Configure them in
+# Settings → Home Assistant 上报; they are stored in this profile, not in the
+# plugin package.
+- insert:
+    - id: dsh-usage-relay
+      name: dsh-usage-relay
+      config:
+        enabled: true

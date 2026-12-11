@@ -1,0 +1,14 @@
+# Dependencies
+node_modules/
+
+# Logs and editor noise
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Local backups and scratch files
+*.bak
+*.bak-*
+*.orig
+*.bak.*

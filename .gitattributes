@@ -1,0 +1,7 @@
+# Keep the repository byte-identical across platforms.
+* text=auto eol=lf
+
+# Generated or binary-ish assets should not be line-ending-normalised.
+*.png binary
+*.jpg binary
+*.svg text

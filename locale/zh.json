@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Home Assistant 上报",
+    "description": "把 DeepSeek Harness 的用量、余额、授权请求、选项卡与对话结束事件推送到 Home Assistant；授权可直接在 HA 里允许或拒绝。设置页可开关每项上报并配置 MQTT 连接。",
+    "detail": "docs/DETAIL.md"
+  }
+}

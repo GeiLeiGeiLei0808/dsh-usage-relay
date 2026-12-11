@@ -1,0 +1,190 @@
+# 一条完整的 Home Assistant 自动化：
+#   1. 授权请求 -> 通知（允许 / 拒绝）
+#   2. 选项卡请求 -> 通知（按钮为实际选项名，数量随选项数变化）
+#   3. 手机按钮点击 -> MQTT 命令回传给插件
+#   4. 对话结束 -> 通知（只报状态，无按钮）
+#
+# 复制到 automations.yaml，或在 UI 里新建自动化后粘贴。
+# 把 notify.mobile_app_your_phone 换成你自己的设备服务名
+# （开发者工具 -> 服务 -> 搜索 notify.）。
+#
+# 依赖插件的 MQTT topic（默认前缀 dsh_token_monitor）：
+#   pending/request  <- JSON 快照，作为授权/选项卡的触发信号
+#   pending/command  -> allow / deny
+#   question/command -> 选项标签或 跳过
+#   turn/ended       <- 非保留消息，每轮结束时发一次
+#                       其 message 字段随插件设置变化（已结束 / AI 结论）
+- id: dsh_ha_bridge
+  alias: DSH 授权与选项卡通知
+  description: 一条自动化处理授权/选项卡的通知推送，以及手机通知上的按钮点击。
+  triggers:
+  - trigger: mqtt
+    id: approval
+    topic: dsh_token_monitor/pending/request
+    value_template: "{{ value_json.state }}"
+    payload: 需要权限
+  - trigger: mqtt
+    id: question
+    topic: dsh_token_monitor/pending/request
+    value_template: "{{ value_json.state }}"
+    payload: 需要回答
+  - trigger: event
+    id: action
+    event_type: mobile_app_notification_action
+  - trigger: mqtt
+    id: ended
+    topic: dsh_token_monitor/turn/ended
+  actions:
+  - choose:
+
+    # ---- 1. 授权请求：允许 / 拒绝 ----------------------------------------
+    - conditions:
+      - condition: trigger
+        id: approval
+      sequence:
+      - action: notify.mobile_app_your_phone
+        data:
+          title: "{{ trigger.payload_json.conversation }}"
+          message: "{{ trigger.payload_json.message }}"
+          data:
+            push:
+              sound: default
+            group: dsh_relay
+            tag: dsh_approval
+            url: /lovelace/0
+            actions:
+            - action: DSH_APPROVE
+              title: 允许
+            - action: DSH_DENY
+              title: 拒绝
+
+    # ---- 2. 选项卡：按钮数量跟随实际选项数 ------------------------------
+    - conditions:
+      - condition: trigger
+        id: question
+      sequence:
+      - choose:
+        - conditions:
+          - condition: template
+            value_template: "{{ (trigger.payload_json.options | count) == 1 }}"
+          sequence:
+          - action: notify.mobile_app_your_phone
+            data:
+              title: "{{ trigger.payload_json.conversation }}"
+              message: "{{ trigger.payload_json.message }}"
+              data:
+                push:
+                  sound: default
+                group: dsh_relay
+                tag: dsh_question
+                url: /lovelace/0
+                actions:
+                - action: DSH_OPT_1
+                  title: "{{ trigger.payload_json.options[0] }}"
+                - action: DSH_SKIP
+                  title: 跳过
+        - conditions:
+          - condition: template
+            value_template: "{{ (trigger.payload_json.options | count) == 2 }}"
+          sequence:
+          - action: notify.mobile_app_your_phone
+            data:
+              title: "{{ trigger.payload_json.conversation }}"
+              message: "{{ trigger.payload_json.message }}"
+              data:
+                push:
+                  sound: default
+                group: dsh_relay
+                tag: dsh_question
+                url: /lovelace/0
+                actions:
+                - action: DSH_OPT_1
+                  title: "{{ trigger.payload_json.options[0] }}"
+                - action: DSH_OPT_2
+                  title: "{{ trigger.payload_json.options[1] }}"
+                - action: DSH_SKIP
+                  title: 跳过
+        default:
+        - action: notify.mobile_app_your_phone
+          data:
+            title: "{{ trigger.payload_json.conversation }}"
+            message: "{{ trigger.payload_json.message }}"
+            data:
+              push:
+                sound: default
+              group: dsh_relay
+              tag: dsh_question
+              url: /lovelace/0
+              actions:
+              - action: DSH_OPT_1
+                title: "{{ trigger.payload_json.options[0] }}"
+              - action: DSH_OPT_2
+                title: "{{ trigger.payload_json.options[1] }}"
+              - action: DSH_OPT_3
+                title: "{{ trigger.payload_json.options[2] }}"
+              - action: DSH_SKIP
+                title: 跳过
+
+    # ---- 3. 手机按钮点击：转成 MQTT 命令回传给插件 ----------------------
+    - conditions:
+      - condition: trigger
+        id: action
+      - condition: template
+        value_template: "{{ (trigger.event.data.action | default('')).startswith('DSH_') }}"
+      sequence:
+      - variables:
+          act: "{{ trigger.event.data.action }}"
+          opts: "{{ state_attr('select.dsh_usage_relay_question', 'options') or [] }}"
+      - choose:
+        - conditions:
+          - condition: template
+            value_template: "{{ act == 'DSH_APPROVE' }}"
+          sequence:
+          - action: mqtt.publish
+            data:
+              topic: dsh_token_monitor/pending/command
+              payload: allow
+        - conditions:
+          - condition: template
+            value_template: "{{ act == 'DSH_DENY' }}"
+          sequence:
+          - action: mqtt.publish
+            data:
+              topic: dsh_token_monitor/pending/command
+              payload: deny
+        - conditions:
+          - condition: template
+            value_template: "{{ act == 'DSH_SKIP' }}"
+          sequence:
+          - action: mqtt.publish
+            data:
+              topic: dsh_token_monitor/question/command
+              payload: 跳过
+        - conditions:
+          - condition: template
+            value_template: "{{ act in ['DSH_OPT_1', 'DSH_OPT_2', 'DSH_OPT_3'] }}"
+          sequence:
+          - variables:
+              idx: "{{ act.split('_')[-1] | int - 1 }}"
+          - action: mqtt.publish
+            data:
+              topic: dsh_token_monitor/question/command
+              payload: "{{ opts[idx] if opts | count > idx else '跳过' }}"
+
+    # ---- 4. 对话结束：只报告状态，不需要按钮 ----------------------------
+    - conditions:
+      - condition: trigger
+        id: ended
+      sequence:
+      - action: notify.mobile_app_your_phone
+        data:
+          title: "{{ trigger.payload_json.conversation }}"
+          # 插件按设置填好：方案一是「已结束」，方案二是这条回复的结论。
+          message: "{{ trigger.payload_json.message }}"
+          data:
+            push:
+              sound: default
+            group: dsh_relay
+            tag: dsh_ended
+  mode: queued
+  max: 20
