@@ -2,7 +2,7 @@
 
 把 DeepSeek Harness 的用量、余额与**交互**推送到 Home Assistant，并支持在 HA 里直接作答。
 
-与鲸鱼娘插件（`dsh-damage-pulse`）**互相独立**：那个负责应用内的余额卡与计费，这个只负责对外上报。
+只负责把 DeepSeek Harness 的数据推送到 Home Assistant。
 
 ## 沿用旧主题（重要）
 

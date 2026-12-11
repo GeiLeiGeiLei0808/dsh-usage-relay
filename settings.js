@@ -194,8 +194,14 @@ export function isEditableField(name) {
  * Uses the host config editor so the rest of the profile file (comments, other
  * plugins' rows) is preserved. Throws with a readable message when the profile
  * cannot persist edits, so the UI can report it instead of claiming success.
+ *
+ * @param patch - the fields to change.
+ * @param base - the plugin's complete live settings. Merge order is
+ *   `current` → `base` → `patch`, because the editor's `current` can be an
+ *   incomplete row (the bundle patch only inserts `enabled`). Without `base`,
+ *   saving one field silently dropped every other field.
  */
-export async function saveSettings(ctx, patch) {
+export async function saveSettings(ctx, patch, base) {
   const entry = ctx.fiber?.entry;
   const editor = typeof ctx.get === 'function' ? ctx.get('configEditor') : undefined;
   if (entry === undefined || editor === undefined) {
@@ -205,7 +211,11 @@ export async function saveSettings(ctx, patch) {
   for (const [name, value] of Object.entries(patch)) {
     if (isEditableField(name)) accepted[name] = value;
   }
-  const next = await editor.edit(entry, current => ({ ...(current ?? {}), ...accepted }));
+  const next = await editor.edit(entry, current => ({
+    ...(current ?? {}),
+    ...(base ?? {}),
+    ...accepted,
+  }));
   return normalizeSettings(next);
 }
 

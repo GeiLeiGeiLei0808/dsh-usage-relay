@@ -1,9 +1,9 @@
 /**
- * Append-only usage ledger for dsh-usage-pulse.
+ * Append-only usage ledger for dsh-usage-relay.
  *
- * The file keeps the same row shape as the ledger written by the earlier
- * dsh-damage-pulse plugin, so existing history, the Home Assistant bridge and
- * any earlier exports keep working without migration.
+ * The file keeps the same row shape as the earlier shared history file, so
+ * existing records and the Home Assistant entities built on them keep working
+ * without migration.
  *
  * Location: $DSH_HOME/data/dsh-token-monitor/usage.jsonl
  */

@@ -3,7 +3,7 @@
 把 [DeepSeek Harness](https://github.com/deepseek-ai) 的用量、余额、授权请求和选项卡
 通过 MQTT 推送到 [Home Assistant](https://www.home-assistant.io/)。
 
-与鲸鱼娘插件（`dsh-damage-pulse`）**完全独立**：那个插件负责应用内显示，这个插件只负责上报。
+只负责把 DeepSeek Harness 的数据推送到 Home Assistant。
 
 ## 功能
 

@@ -1,10 +1,8 @@
 /**
  * dsh-usage-relay — Home Assistant bridge for DeepSeek Harness.
  *
- * Deliberately NOT a replacement for the upstream `dsh-damage-pulse`
- * (the whale-girl plugin): that one keeps recording usage, pricing it and
- * showing the balance card in the app. This plugin only makes numbers and
- * interactions reachable from outside the app, and accepts answers back.
+ * Records usage, prices it, and keeps the numbers reachable from outside the
+ * app; it also relays interactive requests and accepts answers back.
  *
  * What it relays to HA:
  *   - usage and balance (periodic snapshot),
@@ -121,7 +119,7 @@ const ACTIVITY_ENDED = '已结束';
 const DEVICE = {
   identifiers: [NODE],
   name: 'DeepSeek Harness 用量',
-  manufacturer: 'dsh-damage-pulse',
+  manufacturer: 'dsh-usage-relay',
   model: 'Token Monitor',
 };
 
@@ -1404,7 +1402,13 @@ export function apply(ctx) {
               sendJson(res, 400, { error: { code: 'INVALID_JSON' } });
               return;
             }
-            saveSettings(ctx, patch ?? {}).then(
+            // `settings` is passed as the authoritative base. The config
+            // editor's own `current` only holds the row this plugin's bundle
+            // patch inserted (just `enabled`), so merging onto it alone wiped
+            // every field a patch did not mention — that is how editing
+            // `turnEndContent` silently erased `mqttHost` and killed the MQTT
+            // connection.
+            saveSettings(ctx, patch ?? {}, settings).then(
               next => {
                 settings = next;
                 void restartMqtt();
