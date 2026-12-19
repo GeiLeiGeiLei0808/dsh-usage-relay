@@ -7,7 +7,7 @@
  *
  * Location: $DSH_HOME/data/dsh-token-monitor/usage.jsonl
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, openSync, readSync, closeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /** Resolve the DSH home directory without depending on host packages. */
@@ -40,18 +40,14 @@ export class Ledger {
     this.rows = [];
     this.seen = new Set();
     this.file = file;
+    this.offset = 0;
+    this.partial = '';
     this.load();
   }
 
-  /** Read existing rows; a missing file just means this is the first run. */
-  load() {
-    if (!existsSync(this.file)) return;
-    let text;
-    try {
-      text = readFileSync(this.file, 'utf8');
-    } catch {
-      return;
-    }
+  /** Parse rows out of a chunk of JSONL text. Returns how many were added. */
+  consume(text) {
+    let added = 0;
     let skipped = 0;
     for (const line of text.split('\n')) {
       const trimmed = line.trim();
@@ -60,16 +56,83 @@ export class Ledger {
         const row = JSON.parse(trimmed);
         // Duplicate source events must never be counted twice.
         if (this.isDuplicate(row)) continue;
-        if (isValidRecord(row)) this.rows.push(row);
-        else skipped++;
+        if (isValidRecord(row)) {
+          this.rows.push(row);
+          added++;
+        } else skipped++;
       } catch {
         // A partially written trailing line is expected after a hard stop.
         skipped++;
       }
     }
+    return { added, skipped };
+  }
+
+  /** Read existing rows; a missing file just means this is the first run. */
+  load() {
+    this.rows = [];
+    this.seen = new Set();
+    this.partial = '';
+    this.offset = 0;
+    if (!existsSync(this.file)) return;
+    let text;
+    try {
+      text = readFileSync(this.file, 'utf8');
+    } catch {
+      return;
+    }
+    const { skipped } = this.consume(text);
+    this.offset = Buffer.byteLength(text, 'utf8');
     if (this.rows.length > 0) {
       console.log(`[dsh-usage-pulse] loaded ${this.rows.length} history rows${skipped > 0 ? `, skipped ${skipped}` : ''}`);
     }
+  }
+
+  /**
+   * Pick up rows another writer appended since the last read.
+   *
+   * The shared history file is owned by the token-monitor plugin; this plugin
+   * is only a reader. Loading it once at startup made every ledger-derived
+   * sensor freeze at the plugin's boot snapshot — the numbers looked "stale"
+   * until the next plugin restart. Reading incrementally keeps them live
+   * without parsing the whole 30 MB file every publish.
+   */
+  sync() {
+    let stat;
+    try {
+      stat = statSync(this.file);
+    } catch {
+      return 0;
+    }
+    if (stat.size === this.offset) return 0;
+    if (stat.size < this.offset) {
+      // The file was rewritten or trimmed: start over from its beginning.
+      this.load();
+      return this.rows.length;
+    }
+    const bytesToRead = stat.size - this.offset;
+    const buffer = Buffer.allocUnsafe(bytesToRead);
+    let fd;
+    try {
+      fd = openSync(this.file, 'r');
+      readSync(fd, buffer, 0, bytesToRead, this.offset);
+    } catch {
+      return 0;
+    } finally {
+      if (fd !== undefined) closeSync(fd);
+    }
+    this.offset = stat.size;
+    let text = this.partial + buffer.toString('utf8');
+    const lastNewline = text.lastIndexOf('\n');
+    if (lastNewline === -1) {
+      this.partial = text;
+      return 0;
+    }
+    this.partial = text.slice(lastNewline + 1);
+    text = text.slice(0, lastNewline);
+    const before = this.rows.length;
+    this.consume(text);
+    return this.rows.length - before;
   }
 
   isDuplicate(row) {

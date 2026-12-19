@@ -1,6 +1,6 @@
 {
   "name": "dsh-usage-relay",
-  "version": "8.3.0",
+  "version": "8.4.0",
   "description": "Relay DeepSeek Harness usage, balance, approval requests and user questions to Home Assistant over MQTT",
   "type": "module",
   "main": "index.js",

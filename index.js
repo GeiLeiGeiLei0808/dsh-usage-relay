@@ -467,6 +467,9 @@ export function apply(ctx) {
    */
   async function snapshot() {
     const balance = await balanceReader.get();
+    // Other plugins keep appending to the shared history file; read what is
+    // new before computing, or these sensors freeze at the boot snapshot.
+    ledger.sync();
     const today = summarize(ledger.all(), 'today');
     const week = summarize(ledger.all(), '7d');
     const month = summarize(ledger.all(), '30d');
@@ -1291,6 +1294,7 @@ export function apply(ctx) {
           sendJson(res, 500, { error: { code: 'SNAPSHOT_FAILED' } });
         })],
         [`${ROUTE_PREFIX}/today-spend`, res => {
+          ledger.sync();
           const today = beijingDateKey(Date.now());
           const rows = ledger.all().filter(row => beijingDateKey(row.timestamp) === today);
           sendJson(res, 200, {
@@ -1300,6 +1304,7 @@ export function apply(ctx) {
           });
         }],
         [`${ROUTE_PREFIX}/usage-summary`, (res, url) => {
+          ledger.sync();
           const range = url.searchParams.get('range') ?? 'today';
           if (!['today', '7d', '30d', 'all'].includes(range)) {
             sendJson(res, 400, { error: { code: 'INVALID_RANGE' } });
